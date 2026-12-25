@@ -678,6 +678,31 @@ def composer_page_name(page):
         return ""
 
 
+def switcher_combobox(page):
+    """Combobox bộ chọn trang ở góc trên-trái trang chủ. Business Suite có thêm combobox khác ('Thu hút tin nhắn'…)
+    đứng trước, nên chọn cái có chữ trùng tiêu đề trang hiện tại (heading cấp 1); không có thì lấy cái không phải
+    widget đã biết; cuối cùng mới lấy cái đầu tiên."""
+    cbs = page.get_by_role("combobox")
+    try:
+        title = page.locator('[role=heading][aria-level="1"]').first.inner_text(timeout=3000).replace("\u200b", "").strip()
+    except Exception:
+        title = ""
+    cands = []
+    for i in range(cbs.count()):
+        try:
+            t = cbs.nth(i).inner_text(timeout=1000).replace("\u200b", "").strip()
+        except Exception:
+            t = ""
+        cands.append((i, t))
+    for i, t in cands:
+        if title and t and (t == title or title.startswith(t) or t.startswith(title)):
+            return cbs.nth(i)
+    for i, t in cands:
+        if t and not any(k in t for k in ("Thu hút", "tin nhắn")):
+            return cbs.nth(i)
+    return cbs.first
+
+
 def open_switcher(page):
     """Mở trang chủ Business Suite rồi bung bộ chọn trang (góc trên-trái). Lớp phủ/hộp thoại giới thiệu
     có thể chặn cú bấm -> đóng rồi bấm lại."""
@@ -692,7 +717,7 @@ def open_switcher(page):
                 btn.first.click()
                 page.wait_for_timeout(800)
         try:
-            page.get_by_role("combobox").first.click(timeout=8000)
+            switcher_combobox(page).click(timeout=8000)
             break
         except Exception:
             if attempt == 3:
